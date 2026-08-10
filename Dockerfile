@@ -7,6 +7,9 @@
 # the layer small and the ghcr push fast.
 FROM runpod/comfyui:cuda13.0
 
+# aria2 for parallel multi-connection downloads (5-10x faster than wget single stream)
+RUN apt-get update && apt-get install -y --no-install-recommends aria2 && rm -rf /var/lib/apt/lists/*
+
 COPY docker/boot-models.sh /opt/wan/boot-models.sh
 RUN chmod +x /opt/wan/boot-models.sh
 
