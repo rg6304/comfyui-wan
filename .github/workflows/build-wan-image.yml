@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Image tag to push (default: 14)"
+        description: "Image tag to push (default: 15)"
         required: false
-        default: "14"
+        default: "15"
 
 permissions:
   contents: read
@@ -36,5 +36,5 @@ jobs:
           file: Dockerfile
           push: true
           tags: |
-            ghcr.io/rg6304/comfyui-wan-cu130:${{ github.event.inputs.tag || '14' }}
-            ghcr.io/rg6304/comfyui-wan-cu130:latest
+            ghcr.io/rg6304/comfyui-wan-cu128:${{ github.event.inputs.tag || '15' }}
+            ghcr.io/rg6304/comfyui-wan-cu128:latest
