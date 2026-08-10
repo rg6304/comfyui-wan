@@ -8,6 +8,10 @@ set -euo pipefail
 # server/src/renderer/WanRenderer.ts) to the persistent /workspace disk if
 # missing, then execs the stock /start.sh so ComfyUI/SSH/Jupyter boot normally.
 # The workspace disk persists across pod stop/start, so the download runs once.
+#
+# Uses aria2c (installed in the image) with 16 parallel connections per file —
+# a single wget stream measured ~700KB/s on a RunPod pod; aria2 consistently
+# reaches 5-20MB/s. Falls back to wget -c if aria2 is somehow absent.
 
 COMFYUI_DIR="/workspace/runpod-slim/ComfyUI"
 BAKED_COMFYUI_DIR="/opt/comfyui-baked"
@@ -23,6 +27,20 @@ MODELS=(
   "text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"
   "vae/wan_2.1_vae.safetensors"
 )
+
+download_file() {
+  local rel="$1"
+  local dest="$2"
+  mkdir -p "$(dirname "$dest")"
+  echo "[wan-models] Downloading $rel ..."
+  if command -v aria2c >/dev/null 2>&1; then
+    aria2c -x16 -s16 -c --file-allocation=none --console-log-level=warn --summary-interval=60 \
+      -d "$(dirname "$dest")" -o "$(basename "$dest")" "$HF_BASE/$rel"
+  else
+    echo "[wan-models] aria2c not found — falling back to wget -c"
+    wget -q -c --show-progress -O "$dest" "$HF_BASE/$rel"
+  fi
+}
 
 # First boot: the stock /start.sh only copies the baked ComfyUI when the
 # destination does not exist. If we pre-created $COMFYUI_DIR for models, start.sh
@@ -42,10 +60,7 @@ if [ ! -f "$MARKER" ]; then
       echo "[wan-models] SKIP $rel (exists)"
       continue
     fi
-    mkdir -p "$(dirname "$dest")"
-    echo "[wan-models] Downloading $rel ..."
-    # -c resumes an interrupted download; HF resolve/ redirects to the CDN.
-    wget -q -c --show-progress -O "$dest" "$HF_BASE/$rel"
+    download_file "$rel" "$dest"
   done
 
   # Only mark complete when all four files are non-empty; interrupted runs retry on next boot.
