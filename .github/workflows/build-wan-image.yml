@@ -36,5 +36,5 @@ jobs:
           file: Dockerfile
           push: true
           tags: |
-            ghcr.io/rg6304/comfyui-wan-cu128:${{ github.event.inputs.tag || '15' }}
-            ghcr.io/rg6304/comfyui-wan-cu128:latest
+            ghcr.io/rg6304/comfyui-wan-cu130:${{ github.event.inputs.tag || '15' }}
+            ghcr.io/rg6304/comfyui-wan-cu130:latest
