@@ -1,0 +1,19 @@
+# Documentary Studio WAN worker image for 4090-class hosts — download-on-first-boot
+# model provisioning on top of the official RunPod ComfyUI template (CUDA 12.8).
+#
+# CUDA 12.8: 4090-class RunPod hosts run NVIDIA driver 550.xx, and the CUDA 13.0
+# base requires driver >= 570. This image carries the same docker/boot-models.sh
+# (5B set by default, 14B opt-in through WAN_MODEL_SET) on the cu128 base, so a
+# single ladder can hold RTX PRO 4500 Blackwell and RTX 4090 rungs: the Blackwell
+# hosts run either image, the 4090 hosts run only this one.
+FROM runpod/comfyui:cuda12.8
+
+# aria2 for parallel multi-connection downloads (5-10x faster than wget single stream)
+RUN apt-get update && apt-get install -y --no-install-recommends aria2 && rm -rf /var/lib/apt/lists/*
+
+COPY docker/boot-models.sh /opt/wan/boot-models.sh
+RUN chmod +x /opt/wan/boot-models.sh
+
+# boot-models.sh provisions the WAN set (WAN_MODEL_SET: 5b default, 14b, both),
+# then execs /start.sh (ComfyUI + SSH + Jupyter)
+ENTRYPOINT ["/opt/wan/boot-models.sh"]
