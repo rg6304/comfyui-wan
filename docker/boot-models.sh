@@ -22,6 +22,10 @@ set -euo pipefail
 # boot and a finished set is never downloaded twice. A file that already exists
 # in the volume is never downloaded again. The marker name of the 14B set is the
 # one earlier images wrote, so a volume provisioned for 14B stays recognized.
+# The marker never short-circuits a missing file: a set whose marker exists while
+# a file is missing or empty has its marker dropped and the set is downloaded
+# again, because a marker can outlive the files it describes (a cleanup that
+# removed a leftover 14B file leaves the old marker behind).
 #
 # Uses aria2c (installed in the image) with 16 parallel connections per file —
 # a single wget stream measured ~700KB/s on a RunPod pod; aria2 consistently
@@ -79,8 +83,16 @@ ensure_set() {
   shift
   local files=("$@")
   if [ -f "$marker" ]; then
-    echo "[wan-models] $(basename "$marker"): set already present"
-    return 0
+    local present=1
+    for rel in "${files[@]}"; do
+      [ -s "$MODELS_DIR/$rel" ] || present=0
+    done
+    if [ "$present" = "1" ]; then
+      echo "[wan-models] $(basename "$marker"): set already present"
+      return 0
+    fi
+    echo "[wan-models] $(basename "$marker") exists but a file is missing: downloading the set again" >&2
+    rm -f "$marker"
   fi
   for rel in "${files[@]}"; do
     dest="$MODELS_DIR/$rel"
